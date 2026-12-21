@@ -1,3 +1,6 @@
+# ---------------------------------------------------------------------
+# Builder: install Python dependencies into a virtualenv
+# ---------------------------------------------------------------------
 FROM python:3.12-slim AS builder
 
 RUN pip install --no-cache-dir uv
@@ -9,45 +12,24 @@ RUN uv sync --frozen --no-dev --no-install-project || \
     uv sync --no-dev --no-install-project
 
 COPY . .
-
 RUN uv sync --no-dev
 
 
 # ---------------------------------------------------------------------
 # Runtime
 # ---------------------------------------------------------------------
-
 FROM python:3.12-slim AS runtime
 
-#
-# Create application user
-#
-RUN groupadd -r appsec && \
-    useradd -r -m -d /home/appsec -g appsec appsec
-
-#
-# Install runtime dependencies
-#
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends \
-        ca-certificates \
-        chromium && \
-    rm -rf /var/lib/apt/lists/*
-
-#
-# Copy ProjectDiscovery binaries
-#
-COPY --from=projectdiscovery/nuclei:latest /usr/local/bin/nuclei /usr/local/bin/nuclei
-COPY --from=projectdiscovery/katana:latest /usr/local/bin/katana /usr/local/bin/katana
-# Give appsec a real home dir — nuclei writes its config/templates there and
-# fails with "permission denied: mkdir /home/appsec" without it.
+# Run as an unprivileged user with a real home directory: nuclei writes its
+# config and templates there and fails with "permission denied: mkdir
+# /home/appsec" without it.
 RUN groupadd -r appsec && useradd -r -g appsec -m -d /home/appsec appsec
 
 # System deps. Chromium is required for katana's -jc flag (JavaScript endpoint
 # crawling); ca-certificates for HTTPS; curl/unzip to fetch the scanner
-# binaries below; libpcap for naabu's raw-socket port scanning.
+# binaries below.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        ca-certificates chromium curl unzip libpcap-dev \
+        ca-certificates chromium curl unzip \
     && rm -rf /var/lib/apt/lists/*
 
 # Install the ProjectDiscovery tools from their official glibc Linux releases.
@@ -71,45 +53,23 @@ RUN set -eux; \
     chmod +x /usr/local/bin/nuclei /usr/local/bin/katana; \
     rm -f nuclei.zip katana.zip
 
-#
-# Prepare HOME directories
-#
+# Scanner config/cache directories, owned by the runtime user.
 RUN mkdir -p \
-    /home/appsec/.config/nuclei \
-    /home/appsec/.config/uncover \
-    /home/appsec/.cache/nuclei \
-    /home/appsec/.pdcp
-
-#
-# Give ownership BEFORE switching user
-#
-RUN chown -R appsec:appsec /home/appsec
-
-ENV HOME=/home/appsec
+        /home/appsec/.config/nuclei \
+        /home/appsec/.config/uncover \
+        /home/appsec/.cache/nuclei \
+        /home/appsec/.pdcp \
+    && chown -R appsec:appsec /home/appsec
 
 WORKDIR /app
-
 COPY --from=builder /app/.venv /app/.venv
 COPY --from=builder /app/src /app/src
 COPY --from=builder /app/alembic.ini /app/alembic.ini
 
-ENV PATH="/app/.venv/bin:${PATH}" \
+ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONPATH="/app/src" \
     PYTHONUNBUFFERED=1 \
-    CHROME_PATH="/usr/bin/chromium"
-
-# IMPORTANT
-#
-# Switch to appsec BEFORE updating templates.
-#
-USER appsec
-
-#
-# Download templates as appsec.
-# This prevents root-owned config files.
-#
-
-    CHROME_PATH="/usr/bin/chromium" 
+    CHROME_PATH="/usr/bin/chromium" \
     HOME="/home/appsec"
 
 USER appsec
@@ -120,4 +80,4 @@ RUN nuclei -update-templates || true
 
 EXPOSE 8000
 
-CMD ["uvicorn", "appsec.main:app","--host","0.0.0.0","--port","8000"]
+CMD ["uvicorn", "appsec.main:app", "--host", "0.0.0.0", "--port", "8000"]

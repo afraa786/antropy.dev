@@ -76,22 +76,12 @@ def execute_scan_job(self, scan_job_id: str) -> None:
             return
 
         report = format_report(output)
-<<<<<<< HEAD
-        summary = {**report, "ai_summary": ai_summary}
-=======
-
-        #
-        # IMPORTANT
-        #
-        # Store EVERYTHING the frontend needs.
-        #
+        # Everything the frontend needs at the top level of the summary.
         summary = {
             **report["summary"],
             "findings": report["findings"],
             "ai_summary": ai_summary,
         }
-
->>>>>>> e833c21d13a285bcaf5b13e670bd43ea6486761b
         result = ScanResultModel(
             id=uuid.uuid4(),
             scan_job_id=scan_job.id,
