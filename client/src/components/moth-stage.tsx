@@ -47,7 +47,6 @@ export function MothStage() {
   const [gone, setGone] = useState<string[]>([]); // fully eaten
   const [eating, setEating] = useState<string | null>(null); // on its way into his mouth
   const [target, setTarget] = useState<Moth | null>(null);
-  const [note, setNote] = useState<{ label: string; why: string } | null>(null);
   const alive = useRef(true);
 
   useEffect(() => {
@@ -58,6 +57,13 @@ export function MothStage() {
   }, []);
 
   const done = gone.length === MOTHS.length;
+
+  // No panel: once all five are eaten, the bugs come back after a short pause.
+  useEffect(() => {
+    if (!done) return;
+    const t = setTimeout(() => setGone([]), 3000);
+    return () => clearTimeout(t);
+  }, [done]);
   // His hunting pose (tongue out, moth on the tip) shows only while he is eating.
   const mood: ChipMood = done ? "happy" : eating ? "hunting" : "idle";
   const busy = eating !== null;
@@ -73,18 +79,9 @@ export function MothStage() {
     await wait(500); // hold the pose a moment
     if (!alive.current) return;
     setGone((list) => [...list, moth.id]);
-    setNote({ label: moth.label, why: moth.why });
     setEating(null);
     setTarget(null);
   };
-
-  const reset = () => {
-    setGone([]);
-    setNote(null);
-    setTarget(null);
-    setEating(null);
-  };
-
 
   return (
     <div className="moth-wrap">
@@ -109,25 +106,6 @@ export function MothStage() {
             </button>
           );
         })}
-      </div>
-
-      <div className="moth-note" aria-live="polite">
-        {done ? (
-          <>
-            <p className="moth-note-title">All five eaten.</p>
-            <p>These are the kinds of problems Chip looks for on a real domain.</p>
-            <button type="button" className="btn btn-ghost" onClick={reset}>
-              Bring the bugs back
-            </button>
-          </>
-        ) : note ? (
-          <>
-            <p className="moth-note-title">{note.label}</p>
-            <p>{note.why}</p>
-          </>
-        ) : (
-          <p>Tap a moth and watch Chip eat it. Each one is a real kind of problem he checks for.</p>
-        )}
       </div>
     </div>
   );

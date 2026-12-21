@@ -99,8 +99,8 @@ function Home({ stepImages }: { stepImages: Array<string | null> }) {
 
       <main className="wall-bottom">
         <HowItWorks stepImages={stepImages} />
-        <WhatChipChecks />
         <SampleReport />
+        <WhatChipChecks />
         <RunItYourself />
 
         <section className="closing" aria-labelledby="closing-title">

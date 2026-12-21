@@ -172,24 +172,27 @@ const WINK_W = 993;
 const WINK_H = 1176;
 
 export function WhatChipChecks() {
+  const left = CHECKS.slice(0, 2);
+  const right = CHECKS.slice(2);
+  const item = (c: (typeof CHECKS)[number], n: number) => (
+    <li key={c.title} className="check">
+      <span className="check-num" aria-hidden="true">{n}</span>
+      <span className="tool">{c.tool}</span>
+      <h3>{c.title}</h3>
+      <p>{c.body}</p>
+    </li>
+  );
   return (
     <section className="block" id="checks" aria-labelledby="checks-title">
-      <h2 id="checks-title" className="block-title">What Chip looks for</h2>
-      <div className="checks-layout">
-        <ul className="checks">
-          {CHECKS.map((c) => (
-            <li key={c.title}>
-              <div>
-                <h3>{c.title}</h3>
-                <p>{c.body}</p>
-              </div>
-              <span className="tool">{c.tool}</span>
-            </li>
-          ))}
-        </ul>
-        {/* mascot7.png: Chip winks at the list. */}
-        { }
-        <img src="/chip/chip-wink.webp" alt="" width={WINK_W} height={WINK_H} className="checks-chip" />
+      <h2 id="checks-title" className="block-title checks-title">What Chip looks for</h2>
+      <div className="checks-stage">
+        <ul className="checks-col checks-col-left">{left.map((c, i) => item(c, i + 1))}</ul>
+        <div className="checks-mid">
+          {/* mascot7.png: Chip winks at what he checks. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/chip/chip-wink.webp" alt="" width={WINK_W} height={WINK_H} className="checks-chip" />
+        </div>
+        <ul className="checks-col checks-col-right">{right.map((c, i) => item(c, i + 3))}</ul>
       </div>
     </section>
   );
