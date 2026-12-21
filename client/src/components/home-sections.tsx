@@ -1,4 +1,3 @@
-import Image from "next/image";
 import Link from "next/link";
 import { ChipMark } from "@/components/chip";
 import { CopyButton } from "@/components/copy-button";
@@ -9,7 +8,7 @@ type Art = { src: string; w: number; h: number; flip?: boolean };
 
 /** Used until you add step-1 ... step-4 to public/chip/. All are your own artwork. */
 const FALLBACK: Art[] = [
-  { src: "/chip/chip-idle.webp", w: 975, h: 1309 },
+  { src: "/chip/chip-cheer.webp", w: 951, h: 1231 }, // mascot4.png
   { src: "/chip/chip-alert.webp", w: 1091, h: 966, flip: true },
   { src: "/chip/chip-hunting.webp", w: 975, h: 1309 },
   { src: "/chip/chip-happy.webp", w: 975, h: 1309 },
@@ -57,7 +56,7 @@ const STEPS: Array<{ title: string; body: string; widget: React.ReactNode }> = [
         <dl className="mini-dns">
           <div><dt>Type</dt><dd><code>TXT</code></dd></div>
           <div><dt>Name</dt><dd><code>_appsec-verify.yourwebsite.com</code></dd></div>
-          <div><dt>Value</dt><dd><code>appsec-verify=3f9a…c2</code></dd></div>
+          <div><dt>Value</dt><dd><code>appsec-verify=3f9aï¿½c2</code></dd></div>
         </dl>
       </Example>
     ),
@@ -169,6 +168,9 @@ const CHECKS = [
   },
 ];
 
+const WINK_W = 993;
+const WINK_H = 1176;
+
 export function WhatChipChecks() {
   return (
     <section className="block" id="checks" aria-labelledby="checks-title">
@@ -185,9 +187,9 @@ export function WhatChipChecks() {
             </li>
           ))}
         </ul>
-        {/* Chip's real idle pose already looks to the left, towards the list. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/chip/chip-idle.webp" alt="" width={975} height={1309} className="checks-chip" />
+        {/* mascot7.png: Chip winks at the list. */}
+        { }
+        <img src="/chip/chip-wink.webp" alt="" width={WINK_W} height={WINK_H} className="checks-chip" />
       </div>
     </section>
   );
@@ -290,9 +292,9 @@ export function RunItYourself() {
         <code>URLSCAN_API_KEY</code>. <code>OPENROUTER_API_KEY</code> is optional.
       </p>
       <div className="cmd-block">
-        {/* Chip sits on the top edge of the code block. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/chip/chip-alert.webp" alt="" width={1091} height={966} className="cmd-chip" />
+        {/* mascot8.png: Chip stands on the top edge of the code block. */}
+        { }
+        <img src="/chip/chip-walk.webp" alt="" width={1083} height={831} className="cmd-chip" />
     <ol className="cmds">
           {COMMANDS.map((c) => (
             <li key={c.cmd}>
