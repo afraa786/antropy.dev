@@ -20,8 +20,13 @@ def _expected_txt_value(token: str) -> str:
 
 def _check_dns_txt(hostname: str, token: str) -> bool:
     expected = _expected_txt_value(token)
-    records = resolve_txt_records(hostname)
-    return expected in records
+    # The instructions tell users to create the record at _<prefix>.<hostname>;
+    # the bare hostname is still accepted for records created the old way.
+    prefix = get_settings().verification_token_prefix
+    for name in (f"_{prefix}.{hostname}", hostname):
+        if expected in resolve_txt_records(name):
+            return True
+    return False
 
 
 def _check_http_file(hostname: str, token: str) -> bool:

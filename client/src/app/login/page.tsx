@@ -5,6 +5,7 @@ import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Input, Navbar } from "@/components/entropy-ui";
 import { login, saveAuth } from "@/lib/api";
+import { safeNext } from "@/lib/hostname";
 
 function LoginForm() {
   const router = useRouter();
@@ -22,7 +23,7 @@ function LoginForm() {
     try {
       const tokens = await login(email, password);
       saveAuth({ accessToken: tokens.access_token, refreshToken: tokens.refresh_token });
-      const next = searchParams.get("next") ?? "/dashboard";
+      const next = safeNext(searchParams.get("next"));
       router.push(next);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
@@ -62,7 +63,7 @@ function LoginForm() {
           </form>
 
           <p className="mt-6 text-sm text-zinc-400">
-            New here? <Link href="/register" className="text-zinc-100">Create an account</Link>
+            New here? <Link href={searchParams.get("next") ? `/register?next=${encodeURIComponent(safeNext(searchParams.get("next")))}` : "/register"} className="text-zinc-100">Create an account</Link>
           </p>
         </div>
       </main>

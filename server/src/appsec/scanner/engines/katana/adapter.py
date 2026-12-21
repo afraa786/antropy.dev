@@ -51,8 +51,12 @@ class KatanaScanner(Scanner):
                 stderr=asyncio.subprocess.DEVNULL,
             )
             await proc.wait()
-            return proc.returncode == 0
-        except (TimeoutError, OSError):
+            ok = proc.returncode == 0
+            if not ok:
+                logger.error("katana_health_check_failed", returncode=proc.returncode)
+            return ok
+        except OSError as exc:
+            logger.error("katana_health_check_missing_binary", error=str(exc))
             return False
 
     async def scan(self, target: Target) -> ScanResult:
@@ -65,6 +69,7 @@ class KatanaScanner(Scanner):
 
         # -jc: crawl JavaScript-rendered endpoints (needs the bundled Chromium).
         cmd = ["katana", "-u", target_url, "-jc", "-jsonl", "-o", output_file, "-silent"]
+        logger.info("katana_scan_started", hostname=hostname, cmd=" ".join(cmd))
 
         try:
             proc = await asyncio.create_subprocess_exec(
@@ -73,6 +78,13 @@ class KatanaScanner(Scanner):
                 stderr=asyncio.subprocess.PIPE,
             )
             _, stderr = await asyncio.wait_for(proc.communicate(), timeout=_SCAN_TIMEOUT)
+            stderr_text = stderr.decode(errors="replace").strip()
+            logger.info(
+                "katana_process_finished",
+                hostname=hostname,
+                returncode=proc.returncode,
+                stderr=stderr_text[:2000],
+            )
 
             endpoints = await asyncio.to_thread(self._read_endpoints, output_file)
 
@@ -81,9 +93,7 @@ class KatanaScanner(Scanner):
                     scan_job_id=target.scan_job_id,
                     engine=self.name,
                     success=False,
-                    error_message=(
-                        f"katana exited {proc.returncode}: {stderr.decode(errors='replace').strip()[:500]}"
-                    ),
+                    error_message=f"katana exited {proc.returncode}: {stderr_text[:500]}",
                     started_at=started,
                     completed_at=datetime.now(UTC),
                 )

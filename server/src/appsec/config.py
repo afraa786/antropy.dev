@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     verification_ttl_days: int = 90
 
     openrouter_api_key: str | None = None
-    openrouter_model: str = "meta-llama/llama-3.3-70b-instruct:free"
+    openrouter_model: str = "openai/gpt-oss-20b:free"
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
 
     # Guards the quick-scan skip_verification path. Must be explicitly true for

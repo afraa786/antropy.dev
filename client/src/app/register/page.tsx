@@ -1,13 +1,15 @@
 'use client';
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
 import { Button, Input, Navbar } from "@/components/entropy-ui";
 import { register, saveAuth } from "@/lib/api";
+import { safeNext } from "@/lib/hostname";
 
-export default function RegisterPage() {
+function RegisterForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [email, setEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
@@ -23,7 +25,7 @@ export default function RegisterPage() {
       await register(email, password, fullName || undefined);
       const tokens = await (await import("@/lib/api")).login(email, password);
       saveAuth({ accessToken: tokens.access_token, refreshToken: tokens.refresh_token });
-      router.push("/dashboard");
+      router.push(safeNext(searchParams.get("next")));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed");
     } finally {
@@ -68,10 +70,18 @@ export default function RegisterPage() {
           </form>
 
           <p className="mt-6 text-sm text-zinc-400">
-            Already have an account? <Link href="/login" className="text-zinc-100">Sign in</Link>
+            Already have an account? <Link href={searchParams.get("next") ? `/login?next=${encodeURIComponent(safeNext(searchParams.get("next")))}` : "/login"} className="text-zinc-100">Sign in</Link>
           </p>
         </div>
       </main>
     </div>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-black text-zinc-100" />}>
+      <RegisterForm />
+    </Suspense>
   );
 }

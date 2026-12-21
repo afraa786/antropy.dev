@@ -8,7 +8,14 @@ from appsec.config import get_settings
 
 settings = get_settings()
 
-sync_engine = create_engine(settings.database_url_sync, pool_pre_ping=True)
+# pool_recycle keeps connections from outliving Supabase's pgbouncer idle
+# timeout — pool_pre_ping alone can still race a connection that the pooler
+# closes between the ping and the actual query ("SSL SYSCALL EOF").
+sync_engine = create_engine(
+    settings.database_url_sync,
+    pool_pre_ping=True,
+    pool_recycle=300,
+)
 
 SyncSessionLocal = sessionmaker(bind=sync_engine, expire_on_commit=False, autoflush=False)
 

@@ -60,7 +60,7 @@ def execute_scan_job(self, scan_job_id: str) -> None:
             return
 
         report = format_report(output)
-        summary = {**report["summary"], "ai_summary": ai_summary}
+        summary = {**report, "ai_summary": ai_summary}
         result = ScanResultModel(
             id=uuid.uuid4(),
             scan_job_id=scan_job.id,

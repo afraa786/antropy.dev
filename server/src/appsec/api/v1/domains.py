@@ -46,6 +46,17 @@ async def create_domain(
     return _to_response(domain)
 
 
+@router.get("/projects/{project_id}/domains", response_model=list[DomainResponse])
+async def list_domains(
+    project_id: uuid.UUID,
+    organization_id: CurrentOrganizationIdDep,
+    user_id: CurrentUserIdDep,
+    domain_service: Annotated[DomainService, Depends(get_domain_service)],
+) -> list[DomainResponse]:
+    domains = await domain_service.list_for_project(project_id, organization_id, user_id)
+    return [_to_response(d) for d in domains]
+
+
 @router.get("/domains/{domain_id}", response_model=DomainResponse)
 async def get_domain(
     domain_id: uuid.UUID,

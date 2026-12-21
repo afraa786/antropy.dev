@@ -50,7 +50,7 @@ export function Navbar() {
     <nav className="border-b border-zinc-800">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4 lg:px-8">
         <Link href="/" className="text-sm font-semibold uppercase tracking-[0.3em] text-zinc-100">
-          Entropy
+          Antropy
         </Link>
         <div className="hidden items-center gap-8 text-sm text-zinc-400 md:flex">
           <Link href="/dashboard" className="transition hover:text-zinc-100">

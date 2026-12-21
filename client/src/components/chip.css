@@ -1,0 +1,19 @@
+.chip { position: relative; display: block; }
+/* Hard offset shadow, since the artwork has none. */
+.chip-turn {
+  width: 100%; height: 100%;
+  transition: transform 320ms cubic-bezier(.3,.9,.3,1.15);
+  filter: drop-shadow(10px 12px 0 #06292B);
+}
+.chip-sway { position: relative; width: 100%; height: 100%; animation: chip-sway 5.5s ease-in-out infinite alternate; transform-origin: 50% 50%; }
+.chip-img { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; }
+.chip-sleeping .chip-sway { animation-duration: 7s; }
+@keyframes chip-sway { from { transform: rotate(-1.1deg); } to { transform: rotate(1.1deg); } }
+
+
+.chip-mark { display: block; border-radius: 22%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .chip-sway { animation: none; }
+  .chip-turn { transition: none; }
+}

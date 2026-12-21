@@ -52,7 +52,7 @@ def execute_urlscan(self, scan_job_id: str) -> None:
 
         report = format_report(output)
         summary = {
-            **report["summary"],
+            **report,
             "engine": "urlscan",
             "partial": True,  # appended after job completion
             "appended_at": datetime.now(UTC).isoformat(),

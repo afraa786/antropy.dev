@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, Navbar, ScanRow } from "@/components/entropy-ui";
-import { clearAuth, getActiveOrgId, getAuthToken, getMe, getOrganizations, listScanJobs, quickScan, setActiveOrgId } from "@/lib/api";
+import { normalizeHostname, homeWithDomain } from "@/lib/hostname";
+import { ApiError, clearAuth, getActiveOrgId, getAuthToken, getMe, getOrganizations, listScanJobs, setActiveOrgId } from "@/lib/api";
 
 export default function DashboardPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [domain, setDomain] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
   const [jobs, setJobs] = useState<Array<{ id: string; domain_id: string; status: string; created_at: string; scan_type: string }>>([]);
   const [orgId, setOrgId] = useState<string | null>(null);
 
@@ -41,6 +41,10 @@ export default function DashboardPage() {
         const scanJobs = await listScanJobs(firstOrg.id);
         setJobs(scanJobs);
       } catch (err) {
+        if (err instanceof ApiError && err.code === "session_expired") {
+          router.replace("/login?next=/dashboard");
+          return;
+        }
         setError(err instanceof Error ? err.message : "Unable to load dashboard");
       } finally {
         setLoading(false);
@@ -50,20 +54,15 @@ export default function DashboardPage() {
     load();
   }, [router]);
 
-  const handleScan = async (event: React.FormEvent<HTMLFormElement>) => {
+  const handleScan = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!domain.trim()) return;
-    setBusy(true);
-    setError(null);
-
-    try {
-      const response = await quickScan(domain.trim());
-      router.push(`/scan/${response.scan_job_id}`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Unable to start scan");
-    } finally {
-      setBusy(false);
+    const host = normalizeHostname(domain);
+    if (!host) {
+      setError("Enter a domain like example.com.");
+      return;
     }
+    // The homepage walks through verification and starts the scan.
+    router.push(homeWithDomain(host));
   };
 
   const activeOrgId = useMemo(() => orgId ?? getActiveOrgId(), [orgId]);
@@ -85,8 +84,8 @@ export default function DashboardPage() {
               value={domain}
               onChange={(event) => setDomain(event.target.value)}
             />
-            <Button type="submit" disabled={busy} className="min-w-[140px]">
-              {busy ? "Starting..." : "New Scan"}
+            <Button type="submit" className="min-w-[140px]">
+              New Scan
             </Button>
           </form>
         </section>

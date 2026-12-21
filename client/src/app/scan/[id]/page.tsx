@@ -1,128 +1,152 @@
 'use client';
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { Chip } from "@/components/chip";
 import { Button, Navbar, SeverityBadge } from "@/components/entropy-ui";
-import { getActiveOrgId, getDomain, getScanJob, getScanResults } from "@/lib/api";
+import { ApiError, getActiveOrgId, getAuthToken, getDomain, getScanJob, getScanResults, type ScanJob, type ScanResult } from "@/lib/api";
 
 type FindingItem = {
+  id: string;
   title: string;
   description: string;
   severity: string;
 };
 
+const ORDER = ["critical", "high", "medium", "low", "info"];
+const RUNNING = ["pending", "queued", "running"];
+const FAST_POLL_MS = 3000;
+const LATE_POLL_MS = 6000;
+// Slow engines (urlscan.io) append their findings after the job is marked completed.
+const LATE_WINDOW_MS = 90_000;
+
 export default function ScanPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
-  const [job, setJob] = useState<null | {
-    id: string;
-    domain_id: string;
-    status: string;
-    created_at: string;
-    started_at: string | null;
-    completed_at: string | null;
-    scan_type: string;
-  }>(null);
-  const [domain, setDomain] = useState<string | null>(null);
-  const [results, setResults] = useState<Array<{ id: string; summary: Record<string, unknown>; severity_counts: Record<string, number>; created_at: string }>>([]);
+  const [job, setJob] = useState<ScanJob | null>(null);
+  const [hostname, setHostname] = useState<string | null>(null);
+  const [results, setResults] = useState<ScanResult[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [waitingForLate, setWaitingForLate] = useState(false);
+  const completedAt = useRef<number | null>(null);
 
   useEffect(() => {
     const orgId = getActiveOrgId();
-    if (!orgId) {
-      // No org found, redirect to home to start a new scan
-      router.replace("/");
+    const scanPath = `/scan/${params.id}`;
+    if (!orgId || !getAuthToken()) {
+      router.replace(getAuthToken() ? "/" : `/login?next=${encodeURIComponent(scanPath)}`);
       return;
     }
 
-    let mounted = true;
-    const load = async () => {
+    let stopped = false;
+    let timer: number | undefined;
+
+    const tick = async () => {
       try {
-        const [scanJob, domainResponse, scanResults] = await Promise.all([
-          getScanJob(params.id, orgId),
-          getDomain("", orgId).catch(() => null),
-          getScanResults(params.id, orgId),
-        ]);
-
-        if (!mounted) return;
-
+        const scanJob = await getScanJob(params.id, orgId);
+        if (stopped) return;
         setJob(scanJob);
+        if (!hostname) {
+          getDomain(scanJob.domain_id, orgId)
+            .then((d) => !stopped && setHostname(d.hostname))
+            .catch(() => undefined);
+        }
+        const scanResults = await getScanResults(params.id, orgId);
+        if (stopped) return;
         setResults(scanResults);
-        setDomain((domainResponse as { hostname?: string } | null | undefined)?.hostname ?? scanJob.domain_id);
+        setError(null);
+        setLoading(false);
+
+        let delay: number | null = null;
+        if (RUNNING.includes(scanJob.status)) {
+          delay = FAST_POLL_MS;
+        } else if (scanJob.status === "completed") {
+          completedAt.current ??= Date.now();
+          const late = Date.now() - completedAt.current < LATE_WINDOW_MS;
+          setWaitingForLate(late);
+          if (late) delay = LATE_POLL_MS;
+        }
+        if (delay !== null) timer = window.setTimeout(tick, delay);
       } catch (err) {
-        if (!mounted) return;
+        if (stopped) return;
+        if (err instanceof ApiError && err.code === "session_expired") {
+          router.replace(`/login?next=${encodeURIComponent(scanPath)}`);
+          return;
+        }
         setError(err instanceof Error ? err.message : "Unable to load scan results");
-      } finally {
-        if (mounted) setLoading(false);
+        setLoading(false);
+        // A backend that is briefly away should not strand the page.
+        if (err instanceof ApiError && err.code === "offline") timer = window.setTimeout(tick, 8000);
       }
     };
 
-    load();
-
-    if (job?.status === "running" || job?.status === "pending") {
-      const timer = window.setTimeout(() => load(), 5000);
-      return () => window.clearTimeout(timer);
-    }
-
+    void tick();
     return () => {
-      mounted = false;
+      stopped = true;
+      window.clearTimeout(timer);
     };
-  }, [job?.status, params.id, router]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.id, router]);
 
   const findings = useMemo(() => {
+    const seen = new Set<string>();
     const collected: FindingItem[] = [];
     results.forEach((result) => {
-      const summary = result.summary as Record<string, unknown>;
-      const rawFindings = summary.findings;
-      if (Array.isArray(rawFindings)) {
-        rawFindings.forEach((item) => {
-          const finding = item as Record<string, unknown>;
-          collected.push({
-            title: String(finding.title ?? "Finding discovered"),
-            description: String(finding.description ?? "Details are available from the scan engine."),
-            severity: String(finding.severity ?? "info"),
-          });
-        });
-      } else if (typeof summary.total_findings === "number" && summary.total_findings > 0) {
+      const raw = (result.summary as Record<string, unknown>).findings;
+      if (!Array.isArray(raw)) return;
+      raw.forEach((item, index) => {
+        const f = item as Record<string, unknown>;
+        const id = String(f.id ?? `${result.id}-${index}`);
+        if (seen.has(id)) return;
+        seen.add(id);
         collected.push({
-          title: "Scan findings detected",
-          description: `The scan returned ${summary.total_findings} finding(s). Open the raw summary to inspect the details.`,
-          severity: "info",
+          id,
+          title: String(f.title ?? "Finding discovered"),
+          description: String(f.description ?? "Details are available from the scan engine."),
+          severity: String(f.severity ?? "info").toLowerCase(),
         });
-      }
+      });
     });
-
-    return collected;
+    return collected.sort((a, b) => ORDER.indexOf(a.severity) - ORDER.indexOf(b.severity));
   }, [results]);
+
+  const counts = useMemo(() => {
+    const total: Record<string, number> = {};
+    findings.forEach((f) => (total[f.severity] = (total[f.severity] ?? 0) + 1));
+    return total;
+  }, [findings]);
 
   const screenshot = useMemo(() => {
     for (const result of results) {
-      const allFindings = (result.summary.findings as Array<Record<string, unknown>> | undefined) ?? [];
-      for (const finding of allFindings) {
-        const metadata = (finding.metadata as Record<string, unknown> | undefined) ?? {};
-        const screenshotUrl = metadata.screenshotURL;
-        if (typeof screenshotUrl === "string" && screenshotUrl) {
-          return screenshotUrl;
-        }
+      const all = (result.summary.findings as Array<Record<string, unknown>> | undefined) ?? [];
+      for (const finding of all) {
+        const url = ((finding.metadata as Record<string, unknown> | undefined) ?? {}).screenshotURL;
+        if (typeof url === "string" && url.startsWith("https://")) return url;
       }
     }
     return null;
   }, [results]);
 
   const aiSummary = useMemo(() => {
-    const summary = results[0]?.summary as Record<string, unknown> | undefined;
-    return typeof summary?.ai_summary === "string" ? summary.ai_summary : "The scan has completed and is ready for review.";
+    for (const result of results) {
+      const text = (result.summary as Record<string, unknown>).ai_summary;
+      if (typeof text === "string" && text) return text;
+    }
+    return null;
   }, [results]);
+
+  const running = !!job && RUNNING.includes(job.status);
+  const failed = job?.status === "failed";
+  const meaningful = findings.filter((f) => f.severity !== "info");
+  const mood = running || waitingForLate ? "hunting" : job?.status === "completed" && meaningful.length === 0 ? "happy" : "idle";
 
   if (loading) {
     return (
       <div className="min-h-screen bg-black text-zinc-100">
         <Navbar />
         <main className="mx-auto flex max-w-7xl flex-col gap-8 px-6 py-16 lg:px-8">
-          <div className="rounded-md border border-zinc-800 bg-zinc-950/70 p-8 text-sm text-zinc-400">
-            Loading scan details…
-          </div>
+          <div className="rounded-md border border-zinc-800 bg-zinc-950/70 p-8 text-sm text-zinc-400">Loading scan details…</div>
         </main>
       </div>
     );
@@ -132,23 +156,42 @@ export default function ScanPage() {
     <div className="min-h-screen bg-black text-zinc-100">
       <Navbar />
       <main className="mx-auto grid max-w-7xl gap-8 px-6 py-10 lg:grid-cols-[2fr_1fr] lg:px-8">
-        <div className="space-y-8">
+        <div className="min-w-0 space-y-8">
           <section className="space-y-3">
             <p className="text-sm uppercase tracking-[0.3em] text-zinc-500">Scan report</p>
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-3xl font-semibold text-zinc-100">{domain ?? job?.domain_id ?? "Scan"}</h1>
-              <span className="rounded-full border border-zinc-800 px-3 py-1 text-sm text-zinc-400">
-                {job?.status ?? "unknown"}
-              </span>
+              <h1 className="break-all text-3xl font-semibold text-zinc-100">{hostname ?? "Scan"}</h1>
+              <span className="rounded-full border border-zinc-800 px-3 py-1 text-sm text-zinc-400">{job?.status ?? "unknown"}</span>
             </div>
-            <p className="text-sm text-zinc-400">
-              {job?.created_at ? new Date(job.created_at).toLocaleString() : "Scan started soon after submission"}
-            </p>
+            <p className="text-sm text-zinc-400">{job?.created_at ? new Date(job.created_at).toLocaleString() : ""}</p>
           </section>
 
+          {error ? (
+            <p role="alert" className="rounded-md border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-300">
+              {error}
+            </p>
+          ) : null}
+
+          {failed ? (
+            <p role="alert" className="rounded-md border border-rose-900 bg-zinc-950 px-4 py-3 text-sm text-rose-300">
+              The scan failed before it could finish. Go back to the homepage and start it again. If it keeps failing, check the worker logs.
+            </p>
+          ) : null}
+
+          {job?.status === "cancelled" ? (
+            <p className="rounded-md border border-zinc-800 bg-zinc-950 px-4 py-3 text-sm text-zinc-300">This scan was cancelled.</p>
+          ) : null}
+
           <section className="rounded-md border border-zinc-800 bg-zinc-950/70 p-6">
-            <p className="text-xs uppercase tracking-[0.3em] text-zinc-500">Executive summary</p>
-            <p className="mt-4 text-lg leading-8 text-zinc-200">{aiSummary}</p>
+            <p className="text-xs uppercase tracking-[0.3em] text-zinc-500">Summary</p>
+            <p className="mt-4 text-lg leading-8 text-zinc-200">
+              {aiSummary ?? (running ? "Chip is scanning. The summary appears when the quick checks finish." : "No summary was produced for this scan.")}
+            </p>
+            {ORDER.some((s) => counts[s]) ? (
+              <p className="mt-4 text-sm text-zinc-400">
+                {ORDER.filter((s) => counts[s]).map((s) => `${counts[s]} ${s}`).join(" · ")}
+              </p>
+            ) : null}
           </section>
 
           <section className="space-y-4">
@@ -158,16 +201,16 @@ export default function ScanPage() {
             </div>
             {findings.length === 0 ? (
               <p className="rounded-md border border-zinc-800 px-4 py-6 text-sm text-zinc-400">
-                No detailed findings were returned by the backend for this scan yet.
+                {running ? "Nothing yet. Findings show up here as each check finishes." : "No findings were reported for this scan."}
               </p>
             ) : (
               <div className="rounded-md border border-zinc-800 bg-zinc-950/70">
-                {findings.map((finding, index) => (
-                  <div key={`${finding.title}-${index}`} className="border-b border-zinc-800 px-4 py-4 last:border-none">
+                {findings.map((finding) => (
+                  <div key={finding.id} className="border-b border-zinc-800 px-4 py-4 last:border-none">
                     <div className="flex items-start justify-between gap-4">
-                      <div>
+                      <div className="min-w-0">
                         <p className="font-medium text-zinc-100">{finding.title}</p>
-                        <p className="mt-2 text-sm leading-7 text-zinc-400">{finding.description}</p>
+                        <p className="mt-2 break-words text-sm leading-7 text-zinc-400">{finding.description}</p>
                       </div>
                       <SeverityBadge severity={finding.severity} />
                     </div>
@@ -180,17 +223,24 @@ export default function ScanPage() {
 
         <aside className="space-y-6">
           <section className="rounded-md border border-zinc-800 bg-zinc-950/70 p-5">
-            <p className="text-xs uppercase tracking-[0.3em] text-zinc-500">Scan status</p>
-            <p className="mt-3 text-sm text-zinc-400">
-              {job?.status === "running" || job?.status === "pending"
-                ? "The scan is still processing. Results will refresh automatically until completion."
-                : "The scan has finished and the summary above reflects the latest data."}
+            <div className="mx-auto w-40">
+              <Chip size={160} mood={mood} title={mood === "hunting" ? "Chip is hunting" : mood === "happy" ? "Chip is happy" : "Chip"} />
+            </div>
+            <p className="mt-4 text-sm text-zinc-400">
+              {running
+                ? "Chip is scanning. This page refreshes by itself."
+                : waitingForLate
+                  ? "The main checks are done. Slower checks, like urlscan.io, can still add findings for a minute or so."
+                  : job?.status === "completed" && meaningful.length === 0
+                    ? "Nothing worth worrying about. Chip is happy."
+                    : "The scan has finished and the summary reflects the latest data."}
             </p>
           </section>
           {screenshot ? (
             <section className="rounded-md border border-zinc-800 bg-zinc-950/70 p-5">
               <p className="text-xs uppercase tracking-[0.3em] text-zinc-500">Screenshot</p>
-              <img src={screenshot} alt="Scan screenshot" className="mt-4 w-full rounded-md border border-zinc-800" />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={screenshot} alt="Screenshot of the scanned page" className="mt-4 w-full rounded-md border border-zinc-800" />
             </section>
           ) : null}
         </aside>

@@ -69,6 +69,12 @@ class DomainService:
             raise NotFoundError(f"Domain {domain_id} not found")
         return domain
 
+    async def list_for_project(
+        self, project_id: uuid.UUID, organization_id: uuid.UUID, requesting_user_id: uuid.UUID
+    ) -> list[Domain]:
+        await self._require_member(organization_id, requesting_user_id)
+        return await self._domains.list_for_project(project_id, organization_id)
+
     def verification_instructions(self, domain: Domain) -> dict:
         settings = get_settings()
         if domain.verification_method == VerificationMethod.DNS_TXT:
