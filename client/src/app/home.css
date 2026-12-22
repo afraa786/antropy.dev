@@ -505,3 +505,49 @@
 .report .sev-pill.sev-info { background: #F2F4F7; color: #475467; }
 .report .finding .finding-meta { margin-top: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.78rem; color: #64748b; overflow-wrap: anywhere; }
 .report .finding-meta code { font: inherit; background: none; padding: 0; }
+
+/* nav at phone widths: keep everything on one line */
+@media (max-width: 420px) {
+  .nav { gap: 8px; }
+  .home .brand { font-size: 1.05rem; gap: 6px; white-space: nowrap; }
+  .nav-end { gap: 6px; }
+  .nav-signin, .nav-menu summary { white-space: nowrap; font-size: 0.95rem; padding: 8px 2px; }
+  .nav .btn { min-height: 38px; padding: 0 10px; font-size: 0.95rem; white-space: nowrap; border-width: 2px; }
+}
+@media (max-width: 420px) { .nav-end { gap: 8px; } .nav-signin { margin-left: 6px; } .home .brand { font-size: 1rem; } }
+
+/* tighter spacing around the stacking deck */
+.deck-block { padding-top: 56px; }
+.deck-block .block-title { margin-bottom: 0; }
+.deck-block > section { margin-top: -8svh; margin-bottom: -16svh; }
+.deck-block + #sample, #sample { padding-top: 24px; }
+@media (max-width: 639px) {
+  .hw-card { padding: 16px 16px 96px; gap: 8px; }
+  .hw-card .hw-stage { height: 150px; }
+  .hw-card .step-chip { transform: scale(1.2); }
+  .hw-card .step-chip.is-flipped { transform: scale(-1.1, 1.1); }
+  .hw-card h3 { font-size: 1.35rem; }
+  .hw-card .hw-body { font-size: 0.95rem; line-height: 1.4; }
+}
+@media (max-width: 639px) {
+  .hw-card .step-chip { transform: scale(1); }
+  .hw-card .step-chip.is-flipped { transform: scale(-1, 1); }
+  .hw-card .hw-stage { height: 140px; }
+}
+@media (max-width: 639px) { #how .hw-card .hw-stage .step-chip { height: 100%; max-height: 140px; } }
+@media (max-width: 639px) { .hw-card .hw-stage { height: 165px; } #how .hw-card .hw-stage .step-chip { max-height: 165px; } }
+.deck-block > section { margin-bottom: -9svh; }
+#sample { position: relative; z-index: 5; }
+/* revert negative margins (they broke the deck's scroll progress); tighten with padding instead */
+.deck-block > section { margin-top: 0; margin-bottom: 0; }
+
+/* phones only: pull the deck closer to the heading above and the report below */
+@media (max-width: 639px) {
+  .deck-block { padding-top: 40px; }
+  .deck-block > section { margin-top: -14svh; margin-bottom: -16svh; }
+  #sample { padding-top: 8px; }
+}
+/* the deck now sets its own bottom gap (40px) from its measured size */
+.deck-block > section { margin-bottom: unset; }
+#sample { padding-top: 0; }
+.deck-block + #sample { padding-top: 0; }

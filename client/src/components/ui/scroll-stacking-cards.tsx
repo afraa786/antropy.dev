@@ -12,7 +12,7 @@
  */
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { MotionConfig, motion, useReducedMotion, useScroll, useSpring, useTransform, type MotionValue } from "motion/react";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -42,11 +42,33 @@ export type ProjectDeckProps = {
   /** The page ground; the cut-out corner that holds the visit button is filled with it. */
   ground?: string;
   className?: string;
+  /** Fixed space in px between the last card and whatever follows the deck. */
+  gap?: number;
   children?: ReactNode;
 };
 
-export function ProjectDeck({ projects, ground = "#E7E8EA", className, children }: ProjectDeckProps) {
+export function ProjectDeck({ projects, ground = "#E7E8EA", className, gap, children }: ProjectDeckProps) {
   const deck = useRef(null as HTMLElement | null);
+  const stage = useRef(null as HTMLDivElement | null);
+  const [pull, setPull] = useState(0);
+  // The pinned stage is one screen tall with the last card centred in it, so the free space under the
+  // card changes with the window. Measure it and pull the next block up so the gap is always `gap` px.
+  useEffect(() => {
+    if (gap === undefined) return;
+    const el = stage.current;
+    if (!el) return;
+    const measure = () => {
+      const card = el.querySelector("article");
+      if (!card) return;
+      const mt = parseFloat(getComputedStyle(card).marginTop) || 0;
+      const free = (el.offsetHeight - (card as HTMLElement).offsetHeight - mt) / 2;
+      setPull(Math.round(gap - free));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [gap]);
   const reduce = useReducedMotion() ?? false;
   const count = projects.length;
   const { scrollYProgress } = useScroll({ target: deck, offset: ["start start", "end end"] });
@@ -56,8 +78,8 @@ export function ProjectDeck({ projects, ground = "#E7E8EA", className, children 
   return (
     <MotionConfig reducedMotion="user">
       {/* one screen of scroll per card; the stage stays pinned while they are dealt onto it */}
-      <section ref={deck} className={cn("relative w-full", className)} style={{ height: `${Math.max(1, count) * 100}svh` }} aria-label="Projects">
-        <div className="sticky top-0 grid h-[100svh] place-items-center overflow-hidden px-5 [perspective:1800px] sm:px-10 lg:px-14">
+      <section ref={deck} className={cn("relative w-full", className)} style={{ height: `${Math.max(1, count) * 100}svh`, ...(gap === undefined ? null : { marginBottom: pull }) }} aria-label="Projects">
+        <div ref={stage} className="sticky top-0 grid h-[100svh] place-items-center overflow-hidden px-5 [perspective:1800px] sm:px-10 lg:px-14">
           {projects.map((p, i) => (
             <Card key={p.url} p={p} i={i} count={count} progress={progress} still={reduce} ground={ground} />
           ))}

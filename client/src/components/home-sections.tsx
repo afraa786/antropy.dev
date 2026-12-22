@@ -119,7 +119,7 @@ export function HowItWorks({ stepImages }: { stepImages: Array<string | null> })
   return (
     <section className="block deck-block" id="how" aria-labelledby="how-title">
       <h2 id="how-title" className="block-title">How it works</h2>
-      <ProjectDeck projects={projects} ground="#0A4548" />
+      <ProjectDeck projects={projects} ground="#0A4548" gap={40} />
     </section>
   );
 }
