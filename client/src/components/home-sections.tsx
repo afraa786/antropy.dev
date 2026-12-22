@@ -1,3 +1,4 @@
+import { ProjectDeck, type Project } from "@/components/ui/scroll-stacking-cards";
 import Link from "next/link";
 import { ChipMark } from "@/components/chip";
 import { CopyButton } from "@/components/copy-button";
@@ -93,54 +94,32 @@ const STEPS: Array<{ title: string; body: string; widget: React.ReactNode }> = [
 ];
 
 /** Little gecko footprints walking from one step to the next. */
-function Trail({ from, to }: { from: number; to: number }) {
-  const prints = Array.from({ length: 7 }, (_, k) => {
-    const t = k / 6;
-    const side = k % 2 ? 1 : -1;
-    const dx = to - from;
-    const angle = to < from ? 215 : 145; // toes point down the path
-    return { left: from + dx * t + side * 1.6, top: t * 100, angle, key: k };
-  });
-  return (
-    <div className="trail" aria-hidden="true">
-      {prints.map((p) => (
-        <svg key={p.key} className="print" viewBox="0 0 24 30" style={{ left: `${p.left}%`, top: `${p.top}%`, transform: `translate(-50%, -50%) rotate(${p.angle}deg)` }}>
-          <ellipse cx="12" cy="21" rx="6.5" ry="6" />
-          <circle cx="4.5" cy="11" r="2.8" />
-          <circle cx="9" cy="6" r="2.8" />
-          <circle cx="15" cy="6" r="2.8" />
-          <circle cx="19.5" cy="11" r="2.8" />
-        </svg>
-      ))}
-    </div>
-  );
-}
-
 export function HowItWorks({ stepImages }: { stepImages: Array<string | null> }) {
+  const projects: Project[] = STEPS.map((s, i) => ({
+    name: s.title,
+    summary: s.body,
+    url: `#step-${i + 1}`,
+    display: `Step ${i + 1} of ${STEPS.length}`,
+    accent: "#FDA823",
+    noLink: true,
+    content: (
+      <div className="hw-card">
+        <div className="hw-text">
+          <span className="hw-count">Step {i + 1}</span>
+          <h3>{s.title}</h3>
+          <p className="hw-body">{s.body}</p>
+          {s.widget}
+        </div>
+        <div className="hw-stage">
+          <ChipArt art={FALLBACK[i]} supplied={stepImages[i]} />
+        </div>
+      </div>
+    ),
+  }));
   return (
-    <section className="block" id="how" aria-labelledby="how-title">
+    <section className="block deck-block" id="how" aria-labelledby="how-title">
       <h2 id="how-title" className="block-title">How it works</h2>
-      <ol className="steps">
-        {STEPS.map((s, i) => {
-          const chipRight = i % 2 === 0;
-          return (
-            <li key={s.title} className="step-wrap">
-              <div className={`step-row${chipRight ? "" : " chip-left"}`}>
-                <div className="step-text">
-                  <span className="step-num" aria-hidden="true">{i + 1}</span>
-                  <h3>{s.title}</h3>
-                  <p>{s.body}</p>
-                  {s.widget}
-                </div>
-                <div className="step-art">
-                  <ChipArt art={FALLBACK[i]} supplied={stepImages[i]} />
-                </div>
-              </div>
-              {i < STEPS.length - 1 && <Trail from={chipRight ? 74 : 26} to={chipRight ? 26 : 74} />}
-            </li>
-          );
-        })}
-      </ol>
+      <ProjectDeck projects={projects} ground="#0A4548" />
     </section>
   );
 }
@@ -240,8 +219,10 @@ export function SampleReport() {
     <section className="block" id="sample" aria-labelledby="sample-title">
       <h2 id="sample-title" className="block-title">What a report looks like</h2>
       <div className="report">
-        <p className="report-flag"><strong>Example</strong> made up for illustration, not a real scan.</p>
-        <p className="report-domain">example.com</p>
+        <div className="report-top">
+          <p className="report-domain">example.com</p>
+          <p className="report-flag"><strong>Example</strong> made up for illustration, not a real scan.</p>
+        </div>
 
         <h3 className="report-h">Summary</h3>
         <p className="report-summary">
@@ -251,7 +232,7 @@ export function SampleReport() {
 
         <ul className="counts" aria-label="Findings by severity (example)">
           {COUNTS.map(([name, n]) => (
-            <li key={name} className={`sev sev-${name}`}>
+            <li key={name} className={`sev sev-${name}${n === 0 ? " is-zero" : ""}`}>
               <span className="count-n">{n}</span> {name}
             </li>
           ))}
@@ -260,7 +241,7 @@ export function SampleReport() {
         <h3 className="report-h">Findings</h3>
         <ul className="findings">
           {SAMPLE.map((f) => (
-            <li key={f.title} className="finding">
+            <li key={f.title} className={`finding sev-${f.severity}`}>
               <div className="finding-head">
                 <span className={`sev-pill sev-${f.severity}`}>{f.severity}</span>
                 <h4>{f.title}</h4>
