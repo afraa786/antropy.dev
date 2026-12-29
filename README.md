@@ -1,3 +1,5 @@
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/15610389-3402-4b4f-82f6-d41b68f56ce0" />
+
 1. Antropy has a fully working FastAPI backend running live against hosted Supabase Postgres (with Redis + a Celery worker) that covers the complete user journey register, login (JWT with refresh + Redis token revocation), create organizations/projects, register domains, and prove domain ownership via DNS-TXT or HTTP-file verification all gated so you can never scan a domain you haven't verified.
 
 2. A new one-call quick-scan endpoint hides that whole sequence (auto-creating workspace, project, and domain, with a demo-only verification bypass) so the frontend just sends a target and gets a scan running.
