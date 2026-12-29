@@ -59,7 +59,11 @@ class AuthService:
         if not user.is_active:
             raise UnauthorizedError("User account is disabled")
 
-        return await self._issue_token_pair(user.id)
+        tokens = await self._issue_token_pair(user.id)
+        # Without this commit the stored refresh token is rolled back when the request ends,
+        # so /auth/refresh could never recognise a token issued at login.
+        await self._session.commit()
+        return tokens
 
     async def refresh(self, refresh_token: str) -> tuple[str, str]:
         payload = decode_token(refresh_token)
